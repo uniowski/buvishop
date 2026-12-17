@@ -8,6 +8,7 @@ import { useNavigate } from "react-router-dom";
 type CartProps = {
   uid: string | null;
   currentUserRank: string | null;
+  userLoading: boolean;
 };
 
 type Shoe = {
@@ -33,19 +34,23 @@ type CartViewItem = {
   shoeSize: number;
 };
 
-function Cart({ uid, currentUserRank }: CartProps) {
+function Cart({ uid, currentUserRank, userLoading }: CartProps) {
   const [priceSum, setPriceSum] = useState(0);
-  const [dataToShow, setDataToShow] = useState<CartViewItem[] | undefined>();
+  const [dataToShow, setDataToShow] = useState<CartViewItem[] | undefined>(
+    undefined
+  );
   const [cenaDostawy, setCenaDostawy] = useState(9.9);
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (currentUserRank === "Klient") {
+    if (userLoading) return;
+
+    if (uid && currentUserRank === "Klient") {
       fetchAndDisplayUsersCart();
     } else {
       navigate("/zaloguj");
     }
-  }, [uid]);
+  }, [uid, currentUserRank, userLoading, navigate]);
 
   async function fetchAndDisplayUsersCart() {
     if (!uid) {
@@ -93,7 +98,7 @@ function Cart({ uid, currentUserRank }: CartProps) {
               cartItemID: cartItem.id,
               brand: shoeDetails?.brand || "Unknown",
               model: shoeDetails?.model || "Unknown",
-              price: shoeDetails?.price || 0,
+              price: shoeDetails?.price ?? "0",
               imageLink: shoeDetails?.imageLink || "",
               shoeSize: cartItem.shoeSize,
             };
@@ -102,7 +107,7 @@ function Cart({ uid, currentUserRank }: CartProps) {
         setDataToShow(data);
         calculatePriceSum(data);
       } else {
-        setDataToShow();
+        setDataToShow(undefined);
       }
     } catch (error) {
       console.error("Błąd przy pobieraniu dokumentów: ", error);
@@ -158,7 +163,7 @@ function Cart({ uid, currentUserRank }: CartProps) {
             value={cenaDostawy}
           >
             <option value={9.9}>InPost Paczkomat - 9.90 PLN</option>
-            <option value={14.9}>InPost Wysyłka - 15.90 PLN</option>
+            <option value={15.9}>InPost Wysyłka - 15.90 PLN</option>
             <option value={4.9}>Poczta Polska - 4.90 PLN</option>
             <option value={9.99}>ŻabPost - 9.99 PLN</option>
             <option value={12.9}>Orlen Paczka - 12.90 PLN</option>

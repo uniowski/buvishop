@@ -57,12 +57,11 @@ function AddShoe() {
       });
 
       console.log("ID nowo dodanego dokumentu: ", docRef.id);
+      form.reset();
     } catch (error) {
       console.error("Błąd przy dodawaniu dokumentu: ", error);
       alert("Wystąpił błąd przy dodawaniu butów.");
     }
-
-    form.reset();
   };
 
   const allSizes = [36, 37, 38, 39, 40, 41, 42, 43, 44, 45];

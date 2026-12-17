@@ -23,68 +23,83 @@ function App() {
 
   const [showWelocomeScreen, setWelocomeScreen] =
     useState<ReactNode>(undefined);
+
   useEffect(() => {
-    if (uid) {
-      const ttload = async () => {
-        try {
-          const docRef = doc(firestore, "users", uid);
-          const docSnap = await getDoc(docRef);
+    let isCurrentUser = true;
+    let welcomeTimeout: ReturnType<typeof setTimeout> | undefined;
 
-          if (docSnap.exists()) {
-            const welcomeSentence =
-              "Witaj " +
-              docSnap.data().firstName +
-              " " +
-              docSnap.data().lastName;
+    setUserStatus("");
+    setCurrentUserRank(null);
+    setWelocomeScreen(undefined);
 
-            setUserStatus(
-              docSnap.data().rank +
-                ": " +
-                docSnap.data().firstName +
-                " " +
-                docSnap.data().lastName
-            );
-            const letters = welcomeSentence
-              .split(" ")
-              .map((word) => word.split(""));
-
-            setWelocomeScreen(
-              <div id="welcomeDiv">
-                {letters.map((word, indexa) => (
-                  <div className="testerowski" key={indexa}>
-                    <p className="fs-1 fs-md-2 fs-lg-3">
-                      {word.map((letter, indexb) => (
-                        <span className="spanWelcome" key={indexb}>
-                          {letter}
-                        </span>
-                      ))}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            );
-
-            const userSnap = await getDoc(doc(firestore, "users", uid));
-            if (userSnap.exists()) {
-              const userRank = userSnap.data().rank;
-              setCurrentUserRank(typeof userRank === "string" ? userRank : null);
-            }
-
-            setTimeout(() => {
-              setWelocomeScreen(undefined);
-            }, 2000);
-          } else {
-            console.log("No such document!");
-          }
-        } catch (error) {
-          const errorMessage =
-            error instanceof Error ? error.message : String(error);
-          console.error("Error getting document:", errorMessage);
-        }
-      };
-
-      ttload();
+    if (!uid) {
+      return;
     }
+
+    const loadUserProfile = async () => {
+      try {
+        const docSnap = await getDoc(doc(firestore, "users", uid));
+        if (!isCurrentUser) return;
+
+        if (!docSnap.exists()) {
+          console.error("No user profile found for authenticated user.");
+          return;
+        }
+
+        const data = docSnap.data();
+        const firstName =
+          typeof data.firstName === "string" ? data.firstName : "";
+        const lastName = typeof data.lastName === "string" ? data.lastName : "";
+        const rank = typeof data.rank === "string" ? data.rank : null;
+        const welcomeSentence = `Witaj ${firstName} ${lastName}`;
+
+        setUserStatus(
+          rank ? `${rank}: ${firstName} ${lastName}` : `${firstName} ${lastName}`
+        );
+        setCurrentUserRank(rank);
+
+        const letters = welcomeSentence
+          .split(" ")
+          .map((word) => word.split(""));
+
+        setWelocomeScreen(
+          <div id="welcomeDiv">
+            {letters.map((word, indexa) => (
+              <div className="testerowski" key={indexa}>
+                <p className="fs-1 fs-md-2 fs-lg-3">
+                  {word.map((letter, indexb) => (
+                    <span
+                      className="spanWelcome"
+                      key={indexb}
+                      style={{ animationDelay: `${indexb * 50}ms` }}
+                    >
+                      {letter}
+                    </span>
+                  ))}
+                </p>
+              </div>
+            ))}
+          </div>
+        );
+
+        welcomeTimeout = setTimeout(() => {
+          if (isCurrentUser) {
+            setWelocomeScreen(undefined);
+          }
+        }, 3000);
+      } catch (error) {
+        const errorMessage =
+          error instanceof Error ? error.message : String(error);
+        console.error("Error getting document:", errorMessage);
+      }
+    };
+
+    void loadUserProfile();
+
+    return () => {
+      isCurrentUser = false;
+      if (welcomeTimeout) clearTimeout(welcomeTimeout);
+    };
   }, [uid]);
 
   function logout() {
@@ -93,44 +108,50 @@ function App() {
 
   return (
     <BrowserRouter>
-      <Routes>
-        <Route
-          path="/"
-          element={
-            <Layout status={userStatus} currentUserRank={currentUserRank} />
-          }
-        >
-          <Route index element={<Main />}></Route>
+      <>
+        {showWelocomeScreen}
+        <Routes>
           <Route
-            path="oferta"
-            element={<StoreOffer uid={uid} currentUserRank={currentUserRank} />}
-          ></Route>
-          <Route path="dodaj" element={<AddShoe />}></Route>
-          <Route path="kontakt" element={<Contact />}></Route>
-          <Route
-            path="koszyk"
-            element={<Cart uid={uid} currentUserRank={currentUserRank} />}
-          ></Route>
-          <Route
-            path="zaloguj"
+            path="/"
             element={
-              <LoginPage
-                logout={logout}
-                accessCode={accessCode}
-                showWelocomeScreen={showWelocomeScreen}
-                onSetUid={setUid}
-                uid={uid}
-                currentEmail={currentEmail}
-                setCurrentEmail={setCurrentEmail}
-              />
+              <Layout status={userStatus} currentUserRank={currentUserRank} />
             }
-          ></Route>
-          <Route
-            path="*"
-            element={<StoreOffer uid={uid} currentUserRank={currentUserRank} />}
-          ></Route>
-        </Route>
-      </Routes>
+          >
+            <Route index element={<Main />}></Route>
+            <Route
+              path="oferta"
+              element={
+                <StoreOffer uid={uid} currentUserRank={currentUserRank} />
+              }
+            ></Route>
+            <Route path="dodaj" element={<AddShoe />}></Route>
+            <Route path="kontakt" element={<Contact />}></Route>
+            <Route
+              path="koszyk"
+              element={<Cart uid={uid} currentUserRank={currentUserRank} />}
+            ></Route>
+            <Route
+              path="zaloguj"
+              element={
+                <LoginPage
+                  logout={logout}
+                  accessCode={accessCode}
+                  onSetUid={setUid}
+                  uid={uid}
+                  currentEmail={currentEmail}
+                  setCurrentEmail={setCurrentEmail}
+                />
+              }
+            ></Route>
+            <Route
+              path="*"
+              element={
+                <StoreOffer uid={uid} currentUserRank={currentUserRank} />
+              }
+            ></Route>
+          </Route>
+        </Routes>
+      </>
     </BrowserRouter>
   );
 }

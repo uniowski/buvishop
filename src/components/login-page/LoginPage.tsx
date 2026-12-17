@@ -13,7 +13,6 @@ type LoginPageProps = {
   onSetUid: (uid: string | null) => void;
   uid: string | null;
   logout: () => void;
-  showWelocomeScreen: ReactNode;
   currentEmail: string;
   setCurrentEmail: (email: string) => void;
 };
@@ -23,7 +22,6 @@ function LoginPage({
   onSetUid,
   uid,
   logout,
-  showWelocomeScreen,
   currentEmail,
   setCurrentEmail,
 }: LoginPageProps) {
@@ -159,7 +157,6 @@ function LoginPage({
 
   return (
     <div className="logowaniePage">
-      {showWelocomeScreen}
       <div className="logowanienastrone">
         {uid ? (
           <>

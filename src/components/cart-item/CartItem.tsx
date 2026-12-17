@@ -24,6 +24,10 @@ function KoszykItem({
   update,
 }: CartItemProps) {
   const deleteShoe = async () => {
+    if (!uid) {
+      return;
+    }
+
     try {
       await deleteDoc(doc(firestore, "users", uid, "cart", id));
       update();
