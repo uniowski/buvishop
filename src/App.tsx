@@ -2,7 +2,7 @@ import "./bootstrap.css";
 import "./App.css";
 // import "bootstrap/dist/css/bootstrap.min.css";
 import { useState, useEffect, type ReactNode } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
 import StoreOffer from "./components/store-offer/StroreOffer";
 import Layout from "./components/layout/Layout";
 import Main from "./components/main/Main";
@@ -19,6 +19,7 @@ function App() {
   const [userStatus, setUserStatus] = useState("");
   const [currentUserRank, setCurrentUserRank] = useState<string | null>(null);
   const [uid, setUid] = useState<string | null>(null);
+  const [userLoading, setUserLoading] = useState(false);
   const [currentEmail, setCurrentEmail] = useState("");
 
   const [showWelocomeScreen, setWelocomeScreen] =
@@ -33,8 +34,11 @@ function App() {
     setWelocomeScreen(undefined);
 
     if (!uid) {
+      setUserLoading(false);
       return;
     }
+
+    setUserLoading(true);
 
     const loadUserProfile = async () => {
       try {
@@ -91,6 +95,10 @@ function App() {
         const errorMessage =
           error instanceof Error ? error.message : String(error);
         console.error("Error getting document:", errorMessage);
+      } finally {
+        if (isCurrentUser) {
+          setUserLoading(false);
+        }
       }
     };
 
@@ -103,7 +111,13 @@ function App() {
   }, [uid]);
 
   function logout() {
+    setUserLoading(false);
     setUid(null);
+  }
+
+  function handleSetUid(nextUid: string | null) {
+    setUserLoading(nextUid !== null);
+    setUid(nextUid);
   }
 
   return (
@@ -124,11 +138,28 @@ function App() {
                 <StoreOffer uid={uid} currentUserRank={currentUserRank} />
               }
             ></Route>
-            <Route path="dodaj" element={<AddShoe />}></Route>
+            <Route
+              path="dodaj"
+              element={
+                userLoading && uid ? (
+                  <div role="status">Ładowanie profilu...</div>
+                ) : uid && currentUserRank === "Administrator" ? (
+                  <AddShoe />
+                ) : (
+                  <Navigate to="/oferta" replace />
+                )
+              }
+            ></Route>
             <Route path="kontakt" element={<Contact />}></Route>
             <Route
               path="koszyk"
-              element={<Cart uid={uid} currentUserRank={currentUserRank} />}
+              element={
+                <Cart
+                  uid={uid}
+                  currentUserRank={currentUserRank}
+                  userLoading={userLoading}
+                />
+              }
             ></Route>
             <Route
               path="zaloguj"
@@ -136,7 +167,7 @@ function App() {
                 <LoginPage
                   logout={logout}
                   accessCode={accessCode}
-                  onSetUid={setUid}
+                  onSetUid={handleSetUid}
                   uid={uid}
                   currentEmail={currentEmail}
                   setCurrentEmail={setCurrentEmail}

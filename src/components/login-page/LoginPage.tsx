@@ -48,7 +48,7 @@ function LoginPage({
       );
       const user = userCredential.user;
       onSetUid(user.uid);
-      setCurrentEmail(user.email);
+      setCurrentEmail(user.email ?? "");
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       console.error("Błąd logowania:", errorMessage);
