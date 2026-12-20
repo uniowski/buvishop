@@ -37,12 +37,11 @@ function AddShoe() {
       });
 
       console.log("ID nowo dodanego dokumentu: ", newDocId);
+      reset();
     } catch (error) {
       console.error("Błąd przy dodawaniu dokumentu: ", error);
       alert("Wystąpił błąd przy dodawaniu butów.");
     }
-
-    reset();
   };
 
   const allSizes = [36, 37, 38, 39, 40, 41, 42, 43, 44, 45];
@@ -90,6 +89,7 @@ function AddShoe() {
             id="brand"
             className="form-control"
             placeholder="Producent"
+            required
             {...register("brand", { required: true })}
           ></input>
         </div>
@@ -100,6 +100,7 @@ function AddShoe() {
             id="model"
             className="form-control"
             placeholder="Model"
+            required
             {...register("model", { required: true })}
           ></input>
         </div>
@@ -110,6 +111,7 @@ function AddShoe() {
             id="fabric"
             className="form-control"
             placeholder="Materiał"
+            required
             {...register("fabric", { required: true })}
           ></input>
         </div>
@@ -122,6 +124,7 @@ function AddShoe() {
             className="form-control"
             placeholder="Cena"
             pattern="[0-9]+([.,][0-9]+)?"
+            required
             {...register("price", {
               required: true,
               valueAsNumber: true,

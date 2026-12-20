@@ -1,5 +1,5 @@
 import "./LoginPage.css";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import {
   loginWithEmailAndPassword,
@@ -26,7 +26,6 @@ type LoginPageProps = {
   onLogin: (user: { uid: string; email: string }) => void;
   uid: string | null;
   logout: () => void;
-  showWelocomeScreen: ReactNode;
   currentEmail: string;
 };
 
@@ -35,7 +34,6 @@ function LoginPage({
   onLogin,
   uid,
   logout,
-  showWelocomeScreen,
   currentEmail,
 }: LoginPageProps) {
   const [resetPasswordButton, setResetPasswordButton] =
@@ -157,7 +155,6 @@ function LoginPage({
 
   return (
     <div className="logowaniePage">
-      {showWelocomeScreen}
       <div className="logowanienastrone">
         {uid ? (
           <>
