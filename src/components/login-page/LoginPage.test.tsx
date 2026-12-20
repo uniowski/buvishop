@@ -7,28 +7,20 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  createUserWithEmailAndPassword: vi.fn(),
-  sendPasswordResetEmail: vi.fn(),
-  signInWithEmailAndPassword: vi.fn(),
-  doc: vi.fn(),
-  setDoc: vi.fn(),
+  loginWithEmailAndPassword: vi.fn(),
+  registerAccount: vi.fn(),
+  sendResetPasswordEmail: vi.fn(),
 }));
 
-vi.mock("firebase/auth", () => ({
-  createUserWithEmailAndPassword: mocks.createUserWithEmailAndPassword,
-  sendPasswordResetEmail: mocks.sendPasswordResetEmail,
-  signInWithEmailAndPassword: mocks.signInWithEmailAndPassword,
+vi.mock("../../services/authService", () => ({
+  loginWithEmailAndPassword: mocks.loginWithEmailAndPassword,
+  registerAccount: mocks.registerAccount,
+  sendResetPasswordEmail: mocks.sendResetPasswordEmail,
 }));
-
-vi.mock("firebase/firestore", () => ({
-  doc: mocks.doc,
-  setDoc: mocks.setDoc,
-}));
-
-vi.mock("../../firebaseConfig", () => ({ auth: {}, firestore: {} }));
 
 import LoginPage from "./LoginPage";
 
@@ -36,19 +28,17 @@ function renderLoginPage() {
   return render(
     <LoginPage
       accessCode="test-code"
-      onSetUid={vi.fn()}
+      onLogin={vi.fn()}
       uid={null}
       logout={vi.fn()}
       currentEmail=""
-      setCurrentEmail={vi.fn()}
     />
   );
 }
 
 describe("LoginPage", () => {
   beforeEach(() => {
-    mocks.doc.mockReturnValue({});
-    mocks.setDoc.mockResolvedValue(undefined);
+    mocks.registerAccount.mockResolvedValue(undefined);
     vi.stubGlobal("alert", vi.fn());
     Object.defineProperty(window, "scroll", {
       configurable: true,
@@ -65,18 +55,16 @@ describe("LoginPage", () => {
 
   it("passes the authenticated uid and email to the app", async () => {
     const user = { uid: "client-1", email: "client@example.com" };
-    mocks.signInWithEmailAndPassword.mockResolvedValue({ user });
-    const onSetUid = vi.fn();
-    const setCurrentEmail = vi.fn();
+    mocks.loginWithEmailAndPassword.mockResolvedValue(user);
+    const onLogin = vi.fn();
 
     render(
       <LoginPage
         accessCode="test-code"
-        onSetUid={onSetUid}
+        onLogin={onLogin}
         uid={null}
         logout={vi.fn()}
         currentEmail=""
-        setCurrentEmail={setCurrentEmail}
       />
     );
     fireEvent.change(screen.getByLabelText("Login", { selector: "#email" }), {
@@ -88,13 +76,15 @@ describe("LoginPage", () => {
     fireEvent.submit(document.getElementById("loginForm")!);
 
     await waitFor(() => {
-      expect(onSetUid).toHaveBeenCalledWith("client-1");
-      expect(setCurrentEmail).toHaveBeenCalledWith("client@example.com");
+      expect(onLogin).toHaveBeenCalledWith({
+        uid: "client-1",
+        email: "client@example.com",
+      });
     });
   });
 
   it("shows a sign-in error when authentication fails", async () => {
-    mocks.signInWithEmailAndPassword.mockRejectedValue(new Error("invalid"));
+    mocks.loginWithEmailAndPassword.mockRejectedValue(new Error("invalid"));
     renderLoginPage();
     fireEvent.change(screen.getByLabelText("Login", { selector: "#email" }), {
       target: { value: "wrong@example.com" },
@@ -110,9 +100,7 @@ describe("LoginPage", () => {
   });
 
   it("creates a client profile and shows the registration confirmation", async () => {
-    mocks.createUserWithEmailAndPassword.mockResolvedValue({
-      user: { uid: "new-client" },
-    });
+    mocks.registerAccount.mockResolvedValue(undefined);
     renderLoginPage();
 
     fireEvent.change(screen.getByLabelText("Imię"), {
@@ -131,38 +119,45 @@ describe("LoginPage", () => {
     fireEvent.submit(document.getElementById("registerForm")!);
 
     await waitFor(() => {
-      expect(mocks.setDoc).toHaveBeenCalledWith(
-        {},
-        expect.objectContaining({
-          email: "ada@example.com",
-          firstName: "Ada",
-          lastName: "Lovelace",
-          rank: "Klient",
-        })
-      );
+      expect(mocks.registerAccount).toHaveBeenCalledWith({
+        email: "ada@example.com",
+        firstName: "Ada",
+        lastName: "Lovelace",
+        rank: "Klient",
+        password: "password",
+      });
       expect(screen.getByText("Konto zostało utworzone")).toBeTruthy();
     });
   });
 
   it("rejects administrator registration with an invalid access code", async () => {
+    const user = userEvent.setup();
     renderLoginPage();
-    fireEvent.change(screen.getByLabelText("Typ konta:"), {
-      target: { value: "Administrator" },
-    });
-    fireEvent.change(screen.getByLabelText("Kod dostępu"), {
-      target: { value: "wrong-code" },
-    });
-    fireEvent.submit(document.getElementById("registerForm")!);
+    await user.selectOptions(screen.getByLabelText("Typ konta:"), "Administrator");
+    await user.type(screen.getByLabelText("Imię"), "Ada");
+    await user.type(screen.getByLabelText("Nazwisko"), "Lovelace");
+    await user.type(
+      screen.getByLabelText("Login", { selector: "#emailRegistry" }),
+      "ada@example.com"
+    );
+    await user.type(
+      screen.getByLabelText("Hasło", { selector: "#passwordRegistry" }),
+      "password"
+    );
+    await user.type(screen.getByLabelText("Kod dostępu"), "4321");
+    await user.click(screen.getByRole("button", { name: "Zarejestruj" }));
 
-    expect(window.alert).toHaveBeenCalledWith("Błędny kod dostępu");
-    expect(mocks.createUserWithEmailAndPassword).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(window.alert).toHaveBeenCalledWith("Błędny kod dostępu");
+    });
+    expect(mocks.registerAccount).not.toHaveBeenCalled();
     await waitFor(() => {
       expect(screen.queryByLabelText("Kod dostępu")).toBeNull();
     });
   });
 
   it("sends a password reset for the entered email", async () => {
-    mocks.sendPasswordResetEmail.mockResolvedValue(undefined);
+    mocks.sendResetPasswordEmail.mockResolvedValue(undefined);
     renderLoginPage();
     fireEvent.change(screen.getByLabelText("Login", { selector: "#email" }), {
       target: { value: "ada@example.com" },
@@ -170,8 +165,7 @@ describe("LoginPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Zresetuj hasło" }));
 
     await waitFor(() => {
-      expect(mocks.sendPasswordResetEmail).toHaveBeenCalledWith(
-        {},
+      expect(mocks.sendResetPasswordEmail).toHaveBeenCalledWith(
         "ada@example.com"
       );
       expect(
@@ -189,6 +183,6 @@ describe("LoginPage", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Zresetuj hasło" }));
 
-    expect(mocks.sendPasswordResetEmail).not.toHaveBeenCalled();
+    expect(mocks.sendResetPasswordEmail).not.toHaveBeenCalled();
   });
 });

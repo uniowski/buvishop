@@ -11,36 +11,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 const mocks = vi.hoisted(() => ({
-  collection: vi.fn(),
-  deleteDoc: vi.fn(),
-  doc: vi.fn(),
-  getDocs: vi.fn(),
+  getUserCartItems: vi.fn(),
+  removeShoeFromCart: vi.fn(),
 }));
 
-vi.mock("firebase/firestore", () => ({
-  collection: mocks.collection,
-  deleteDoc: mocks.deleteDoc,
-  doc: mocks.doc,
-  getDocs: mocks.getDocs,
+vi.mock("../../services/cartService", () => ({
+  getUserCartItems: mocks.getUserCartItems,
+  removeShoeFromCart: mocks.removeShoeFromCart,
 }));
-
-vi.mock("../../firebaseConfig", () => ({ firestore: {} }));
 
 import Cart from "./Cart";
 
-const shoeDoc = {
-  id: "shoe-1",
-  data: () => ({
-    brand: "Acme",
-    model: "Runner",
-    price: "20.50",
-    imageLink: "not-tested",
-  }),
-};
-
-const cartDoc = {
-  id: "cart-1",
-  data: () => ({ shoeID: "shoe-1", shoeSize: 39 }),
+const cartItem = {
+  cartItemID: "cart-1",
+  brand: "Acme",
+  model: "Runner",
+  price: "20.50",
+  imageLink: "not-tested",
+  shoeSize: 39,
 };
 
 function renderCart() {
@@ -61,9 +49,8 @@ function renderCart() {
 
 describe("Cart", () => {
   beforeEach(() => {
-    mocks.collection.mockImplementation((...args: unknown[]) => args);
-    mocks.deleteDoc.mockResolvedValue(undefined);
-    mocks.doc.mockReturnValue({});
+    mocks.getUserCartItems.mockResolvedValue([cartItem]);
+    mocks.removeShoeFromCart.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -72,9 +59,6 @@ describe("Cart", () => {
   });
 
   it("shows product details and calculates totals for the selected delivery", async () => {
-    mocks.getDocs
-      .mockResolvedValueOnce({ docs: [shoeDoc] })
-      .mockResolvedValueOnce({ docs: [cartDoc] });
     renderCart();
 
     expect(await screen.findByText("Runner")).toBeTruthy();
@@ -92,9 +76,7 @@ describe("Cart", () => {
   });
 
   it("shows the empty state when the customer has no cart items", async () => {
-    mocks.getDocs
-      .mockResolvedValueOnce({ docs: [shoeDoc] })
-      .mockResolvedValueOnce({ docs: [] });
+    mocks.getUserCartItems.mockResolvedValue([]);
     renderCart();
 
     expect(await screen.findByText("Twój koszyk jest pusty")).toBeTruthy();
@@ -117,7 +99,7 @@ describe("Cart", () => {
     );
 
     expect(await screen.findByText("Strona logowania")).toBeTruthy();
-    expect(mocks.getDocs).not.toHaveBeenCalled();
+    expect(mocks.getUserCartItems).not.toHaveBeenCalled();
   });
 
   it("waits for the user profile before redirecting", async () => {
@@ -142,21 +124,22 @@ describe("Cart", () => {
     await waitFor(() => {
       expect(screen.queryByText("Strona logowania")).toBeNull();
     });
-    expect(mocks.getDocs).not.toHaveBeenCalled();
+    expect(mocks.getUserCartItems).not.toHaveBeenCalled();
   });
 
   it("deletes a cart item and refreshes the cart", async () => {
-    mocks.getDocs
-      .mockResolvedValueOnce({ docs: [shoeDoc] })
-      .mockResolvedValueOnce({ docs: [cartDoc] })
-      .mockResolvedValueOnce({ docs: [shoeDoc] })
-      .mockResolvedValueOnce({ docs: [] });
+    mocks.getUserCartItems
+      .mockResolvedValueOnce([cartItem])
+      .mockResolvedValueOnce([]);
     renderCart();
 
     fireEvent.click(await screen.findByRole("img", { name: "Usuń produkt" }));
 
     await waitFor(() => {
-      expect(mocks.deleteDoc).toHaveBeenCalledWith({});
+      expect(mocks.removeShoeFromCart).toHaveBeenCalledWith(
+        "client-1",
+        "cart-1"
+      );
       expect(screen.getByText("Twój koszyk jest pusty")).toBeTruthy();
     });
   });
@@ -164,9 +147,6 @@ describe("Cart", () => {
   it("shows placeholder alerts for payment actions", async () => {
     const alert = vi.fn();
     vi.stubGlobal("alert", alert);
-    mocks.getDocs
-      .mockResolvedValueOnce({ docs: [shoeDoc] })
-      .mockResolvedValueOnce({ docs: [cartDoc] });
     renderCart();
 
     fireEvent.click(

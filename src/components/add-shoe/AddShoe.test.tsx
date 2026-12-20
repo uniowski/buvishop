@@ -7,41 +7,22 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  addDoc: vi.fn(),
-  collection: vi.fn(),
-  getDownloadURL: vi.fn(),
-  getStorage: vi.fn(),
-  ref: vi.fn(),
-  uploadBytes: vi.fn(),
+  addNewShoeOffer: vi.fn(),
 }));
 
-vi.mock("firebase/firestore", () => ({
-  addDoc: mocks.addDoc,
-  collection: mocks.collection,
+vi.mock("../../services/shoeService", () => ({
+  addNewShoeOffer: mocks.addNewShoeOffer,
 }));
-
-vi.mock("firebase/storage", () => ({
-  getDownloadURL: mocks.getDownloadURL,
-  getStorage: mocks.getStorage,
-  ref: mocks.ref,
-  uploadBytes: mocks.uploadBytes,
-}));
-
-vi.mock("../../firebaseConfig", () => ({ firestore: {} }));
 
 import AddShoe from "./AddShoe";
 
 describe("AddShoe form", () => {
   beforeEach(() => {
-    mocks.addDoc.mockResolvedValue({ id: "shoe-1" });
-    mocks.collection.mockReturnValue("shoes-collection");
-    mocks.getDownloadURL.mockResolvedValue("mock-image-url");
-    mocks.getStorage.mockReturnValue("mock-storage");
-    mocks.ref.mockReturnValue("mock-storage-ref");
-    mocks.uploadBytes.mockResolvedValue(undefined);
+    mocks.addNewShoeOffer.mockResolvedValue("shoe-1");
   });
 
   afterEach(() => {
@@ -62,10 +43,11 @@ describe("AddShoe form", () => {
     expect(screen.getByLabelText("Cena").hasAttribute("required")).toBe(true);
     expect(screen.getByLabelText("36")).toBeTruthy();
     expect(screen.getByLabelText("45")).toBeTruthy();
-    expect(document.querySelectorAll('input[name="rozmiar"]')).toHaveLength(10);
+    expect(document.querySelectorAll('input[name="size"]')).toHaveLength(10);
   });
 
   it("creates an offer with the entered details and selected sizes", async () => {
+    const user = userEvent.setup();
     render(<AddShoe />);
 
     fireEvent.change(screen.getByLabelText("Producent"), {
@@ -82,21 +64,20 @@ describe("AddShoe form", () => {
     });
     fireEvent.click(screen.getByLabelText("39"));
     fireEvent.click(screen.getByLabelText("41"));
-    fireEvent.change(screen.getByLabelText("Dodaj zdjęcie oferty"), {
-      target: {
-        files: [new File(["test"], "runner.jpg", { type: "image/jpeg" })],
-      },
-    });
+    await user.upload(
+      screen.getByLabelText("Dodaj zdjęcie oferty"),
+      new File(["test"], "runner.jpg", { type: "image/jpeg" })
+    );
     fireEvent.submit(document.getElementById("shoeAddForm")!);
 
     await waitFor(() => {
-      expect(mocks.addDoc).toHaveBeenCalledWith("shoes-collection", {
+      expect(mocks.addNewShoeOffer).toHaveBeenCalledWith({
+        shoeImage: expect.any(File),
         brand: "Acme",
         model: "Runner",
         size: [39, 41],
         fabric: "Canvas",
-        price: "49.90",
-        imageLink: "mock-image-url",
+        price: 49.9,
       });
     });
   });

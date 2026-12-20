@@ -20,14 +20,18 @@ vi.mock("./firebaseConfig", () => ({
 
 vi.mock("./components/login-page/LoginPage", () => ({
   default: ({
-    onSetUid,
+    onLogin,
     logout,
   }: {
-    onSetUid: (uid: string | null) => void;
+    onLogin: (user: { uid: string; email: string }) => void;
     logout: () => void;
   }) => (
     <>
-      <button onClick={() => onSetUid("user-1")}>Sign in</button>
+      <button
+        onClick={() => onLogin({ uid: "user-1", email: "user@example.com" })}
+      >
+        Sign in
+      </button>
       <button onClick={logout}>Sign out</button>
     </>
   ),
